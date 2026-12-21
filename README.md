@@ -36,7 +36,7 @@ Her pazartesi son kapanışla PDF + Excel üretir ve ekibe mail atar.
 - BV'nin resmi ölçüt hesaplama yöntemi (günlük zincirleme mi, dönem başı ağırlık mı) teyit edilmeli.
 
 ## Akış
-cron-job.org pazartesi 09:15 (TR) `build.yml` dosyasını `workflow_dispatch` ile tetikler → testler → `run.py` → çıktılar şifrelenip artifact olarak yüklenir (30 gün) → `send.py` ekibe yollar (6 günden eski rapor gönderilmez). Son ortak veri günü 4 günden eskiyse rapor üretilmez, mail gitmez.
+cron-job.org pazartesi 10:30 (TR, iş #9129476) `build.yml` dosyasını `workflow_dispatch` ile tetikler → testler → `run.py` → çıktılar şifrelenip artifact olarak yüklenir (30 gün) → `send.py` ekibe yollar (6 günden eski rapor gönderilmez). Son ortak veri günü 4 günden eskiyse rapor üretilmez, mail gitmez.
 
 ## Gizlilik
 - Rapor içeriği ve alıcılar Actions loglarına yazılmaz; artifact `ARTIFACT_PASS` ile AES-256 şifrelenir.
@@ -47,7 +47,7 @@ cron-job.org pazartesi 09:15 (TR) `build.yml` dosyasını `workflow_dispatch` il
 1. Repoyu GitHub'a push et.
 2. Settings → Secrets and variables → Actions: `SMTP_USER`, `SMTP_PASS` (Gmail uygulama şifresi), `MAIL_TO` (virgülle), `MAIL_CC` (opsiyonel), `ARTIFACT_PASS` (`openssl rand -base64 32`).
 3. Actions → "Tematik ölçüt takibi - haftalık" → Run workflow (`send` kapalı) ile ilk testi yap.
-4. cron-job.org'da pazartesi 09:15 (TR) için workflow_dispatch çağrısı tanımla.
+4. cron-job.org: pazartesi 10:30 (TR) workflow_dispatch işi (#9129476). API anahtarı VPS'te `~/.config/cronjob.env` (CRONJOB_API_KEY); GitHub token'ı diğer rapor işleriyle aynı.
 
 ## Lokal çalıştırma
     python3 -m venv .venv && . .venv/bin/activate

@@ -1,6 +1,6 @@
 name: Tematik ölçüt takibi - haftalık
 on:
-  # Schedule lives on cron-job.org (Monday 09:15 TR) via workflow_dispatch;
+  # Schedule lives on cron-job.org (Monday 10:30 TR, job 9129476) via workflow_dispatch;
   # GitHub's own schedule runs hours late on this account.
   workflow_dispatch:
     inputs:
