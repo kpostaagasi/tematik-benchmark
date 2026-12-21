@@ -1,0 +1,48 @@
+name: Tematik ölçüt takibi - haftalık
+on:
+  # Schedule lives on cron-job.org (Monday 09:15 TR) via workflow_dispatch;
+  # GitHub's own schedule runs hours late on this account.
+  workflow_dispatch:
+    inputs:
+      send:
+        description: "Mail gönderilsin mi?"
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: tematik-benchmark
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ARTIFACT_PASS: ${{ secrets.ARTIFACT_PASS }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - name: Test
+        run: python -m unittest discover -s tests -v
+      - name: Raporu üret
+        run: python run.py
+      - name: Raporu şifrele
+        run: |
+          test -n "$ARTIFACT_PASS" || { echo "ARTIFACT_PASS secret'ı tanımlı değil"; exit 1; }
+          mkdir -p enc
+          tar -czf - out/ | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:ARTIFACT_PASS -out enc/tematik-rapor.tar.gz.enc
+      - uses: actions/upload-artifact@v5
+        with:
+          name: tematik-rapor
+          path: enc/tematik-rapor.tar.gz.enc
+          retention-days: 30
+      - name: Ekibe gönder
+        if: ${{ inputs.send != false }}
+        env:
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          MAIL_TO: ${{ secrets.MAIL_TO }}
+          MAIL_CC: ${{ secrets.MAIL_CC }}
+        run: python send.py

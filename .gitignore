@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+out/
+enc/
+raw.pkl
+*.pyc
