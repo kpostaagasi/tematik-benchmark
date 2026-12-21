@@ -49,7 +49,7 @@ def notes(res):
 def summary(res):
     end = res["end"]
     L = [f"Veri tarihi: {end:%d.%m.%Y} (ölçüt kapanışı)", ""]
-    L.append("Fonlar yıl başından getiriye göre sıralıdır. Her dönem: fon / ölçüt / fark (puan)")
+    L.append("Fonlar yıl başından farka göre sıralıdır. Her dönem: fon / ölçüt / fark (puan)")
     for code, f in res["funds"].items():
         if "error" in f:
             L.append(f"{code}: hesaplanamadı ({f['error']})")
@@ -70,13 +70,14 @@ def summary_html(res, cids):
     """Mail body (HTML) with the two summary charts embedded by Content-ID."""
     from html import escape as h
     red, black, gray = "#CC1717", "#1D1D1D", "#7C7C7C"
-    hdr = "#7C7C7C"
+    hdr = "#5E5E5E"
     td = "padding:4px 8px;border-bottom:1px solid #E6E6E6;text-align:right;"
+    gap = "<td style='width:8px;padding:0;border:0'></td>"
     th = f"padding:4px 8px;background:{hdr};color:#fff;text-align:right;font-weight:600;"
     rows = []
     for code, f in res["funds"].items():
         if "error" in f:
-            rows.append(f"<tr><td style='{td}text-align:left'><b>{code}</b></td><td colspan='9' style='{td}'>"
+            rows.append(f"<tr><td style='{td}text-align:left'><b>{code}</b></td><td colspan='11' style='{td}'>"
                         f"hesaplanamadı: {h(f['error'])}</td></tr>")
             continue
         t = f["table"]
@@ -84,7 +85,7 @@ def summary_html(res, cids):
         for p, lim in [("Hafta", ALERT_WEEK_PT), ("3 Ay", 1e9), ("Yıl başı", ALERT_YTD_PT)]:
             r = t.loc[p]
             hit = abs(r.Fark * 100) > lim
-            cells += [f"<td style='{td}'>{pct(r.Fon)}</td>", f"<td style='{td}'>{pct(r['Ölçüt'])}</td>",
+            cells += [gap,f"<td style='{td}'>{pct(r.Fon)}</td>", f"<td style='{td}'>{pct(r['Ölçüt'])}</td>",
                       f"<td style='{td}{'background:#FDECEC;' if hit else ''}color:{red if hit else black}'>"
                       f"<b>{pt(r.Fark)}</b></td>"]
         rows.append("<tr>" + "".join(cells) + "</tr>")
@@ -95,10 +96,10 @@ def summary_html(res, cids):
                             "style='display:block;max-width:100%;height:auto;margin:6px 0 14px'>")
     return f"""<div style="font-family:'Plus Jakarta Sans',Helvetica,Arial,sans-serif;font-size:13px;color:{black};max-width:640px">
 <p>Merhaba,</p>
-<p>Tematik fonlarımızın karşılaştırma ölçütlerine göre haftalık performans takibini ekte paylaşıyorum. Veri tarihi: <b>{res['end']:%d.%m.%Y}</b> (ölçüt kapanışı). Fonlar yıl başından getiriye göre sıralıdır.</p>
+<p>Tematik fonlarımızın karşılaştırma ölçütlerine göre haftalık performans takibini ekte paylaşıyorum. Veri tarihi: <b>{res['end']:%d.%m.%Y}</b> (ölçüt kapanışı). Fonlar yıl başından farka göre sıralıdır.</p>
 <table cellspacing="0" style="border-collapse:collapse;font-size:12px;margin:6px 0 10px">
-<tr><th style="{th}text-align:left" rowspan="2">Fon</th><th style="{th}text-align:center" colspan="3">1 Hafta</th><th style="{th}text-align:center" colspan="3">Son 3 ay</th><th style="{th}text-align:center" colspan="3">Yıl başından</th></tr>
-<tr>{('<th style="' + th + '">Fon</th><th style="' + th + '">Ölçüt</th><th style="' + th + '">Fark</th>') * 3}</tr>
+<tr><th style="{th}text-align:left" rowspan="2">Fon</th>{gap}<th style="{th}text-align:center" colspan="3">1 Hafta</th>{gap}<th style="{th}text-align:center" colspan="3">Son 3 ay</th>{gap}<th style="{th}text-align:center" colspan="3">Yıl başından</th></tr>
+<tr>{(gap + '<th style="' + th + '">Fon</th><th style="' + th + '">Ölçüt</th><th style="' + th + '">Fark</th>') * 3}</tr>
 {''.join(rows)}
 </table>
 <p style="margin:10px 0 2px;color:{red};font-weight:700">Uyarılar</p>{alerts}

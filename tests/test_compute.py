@@ -57,8 +57,8 @@ class TestCompute(unittest.TestCase):
         self.assertAlmostEqual(f["table"].loc["Yıl başı", "Fon"], nxt(end) / nxt(y0) - 1, places=12)
         self.assertAlmostEqual(f["table"].loc["Yıl başı", "Fon (aynı gün)"], fp[end] / fp[y0] - 1, places=12)
 
-    def test_funds_sorted_by_ytd(self):
-        y = [f["table"].loc["Yıl başı", "Fon"] for f in self.res["funds"].values()]
+    def test_funds_sorted_by_ytd_gap(self):
+        y = [f["table"].loc["Yıl başı", "Fark"] for f in self.res["funds"].values()]
         self.assertEqual(y, sorted(y, reverse=True))
 
     def test_stale_data_stops(self):

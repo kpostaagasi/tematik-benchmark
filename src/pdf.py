@@ -38,12 +38,12 @@ plt.rcParams.update({"font.family": "Plus Jakarta Sans", "font.size": 7, "axes.e
 BV_RED = colors.HexColor("#E23030")
 BV_RED_DARK = colors.HexColor("#CC1717")
 BV_BLACK = colors.HexColor("#1D1D1D")
-HEAD_GRAY = colors.HexColor("#7C7C7C")   # table headers
+HEAD_GRAY = colors.HexColor("#5E5E5E")   # table headers
 GRAY_700 = colors.HexColor("#7C7C7C")
 GRAY_300 = colors.HexColor("#E6E6E6")
 LIGHT = colors.HexColor("#F6F6F6")
 ALERT_BG = colors.HexColor("#FDECEC")
-HEX = {"red": "#E23030", "black": "#8E8E8E", "green": "#36B37E", "blue": "#0699C7", "gray": "#8E8E8E",
+HEX = {"red": "#E23030", "black": "#6B6B6B", "green": "#36B37E", "blue": "#0699C7", "gray": "#8E8E8E",
        "lightblue": "#3DCAF7"}
 
 H1 = ParagraphStyle("h1", fontName="PJB", fontSize=14, textColor=BV_BLACK, spaceAfter=3, leading=17)
@@ -213,25 +213,34 @@ def _summary_page(res, story):
     from .config import ALERT_WEEK_PT, ALERT_YTD_PT
     story.append(Paragraph("Özet", H1))
     story.append(Paragraph(
-        f"Ölçüt kapanışı <b>{res['end']:%d.%m.%Y}</b>. Fonlar yıl başından getiriye göre sıralıdır. Fark = fon getirisi − ölçüt getirisi (puan). "
+        f"Ölçüt kapanışı <b>{res['end']:%d.%m.%Y}</b>. Fonlar yıl başından farka göre sıralıdır. Fark = fon getirisi − ölçüt getirisi (puan). "
         f"Kırmızı: haftalık ±{ALERT_WEEK_PT:g} veya yıl başından ±{ALERT_YTD_PT:g} puan eşiği aşıldı.", B))
     story.append(Spacer(1, 4))
-    g1 = [""] + [x for p in PERIODS for x in (PERIOD_LABEL[p], "", "")]
-    g2 = ["Fon"] + ["Fon", "Ölçüt", "<b>Fark</b>"] * len(PERIODS)
+    # each period is a 3-column group preceded by a narrow white gap column
+    n = len(PERIODS)
+    c0 = lambda j: 2 + 4 * j                              # first column of group j
+    g1, g2 = [""], ["Fon"]
+    for p in PERIODS:
+        g1 += ["", PERIOD_LABEL[p], "", ""]
+        g2 += ["", "Fon", "Ölçüt", "<b>Fark</b>"]
     rows = [[Paragraph(x, THC) for x in g1], [Paragraph(x, TH if j == 0 else THR) for j, x in enumerate(g2)]]
-    st = [("SPAN", (1, 0), (3, 0)), ("SPAN", (4, 0), (6, 0)), ("SPAN", (7, 0), (9, 0)), ("SPAN", (10, 0), (12, 0)),
-          ("BACKGROUND", (0, 0), (-1, 1), HEAD_GRAY), ("LINEBELOW", (0, 1), (-1, 1), 1.2, BV_RED),
-          ("LINEBELOW", (1, 0), (-1, 0), 0.4, GRAY_700),
-          ("LINEBEFORE", (4, 0), (4, -1), 0.5, GRAY_300), ("LINEBEFORE", (7, 0), (7, -1), 0.5, GRAY_300),
-          ("LINEBEFORE", (10, 0), (10, -1), 0.5, GRAY_300),
-          ("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("TOPPADDING", (0, 0), (-1, -1), 2.2),
+    st = [("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("TOPPADDING", (0, 0), (-1, -1), 2.2),
           ("BOTTOMPADDING", (0, 0), (-1, -1), 2.2), ("LEFTPADDING", (0, 0), (-1, -1), 3),
-          ("RIGHTPADDING", (0, 0), (-1, -1), 3), ("LINEBELOW", (0, -1), (-1, -1), 0.5, GRAY_300)]
+          ("RIGHTPADDING", (0, 0), (-1, -1), 3),
+          ("BACKGROUND", (0, 0), (0, 1), HEAD_GRAY), ("LINEBELOW", (0, 1), (0, 1), 1.2, BV_RED),
+          ("LINEBELOW", (0, -1), (0, -1), 0.5, GRAY_300)]
+    for j in range(n):
+        a_, b_ = c0(j), c0(j) + 2
+        st += [("SPAN", (a_, 0), (b_, 0)), ("BACKGROUND", (a_, 0), (b_, 1), HEAD_GRAY),
+               ("LINEBELOW", (a_, 0), (b_, 0), 0.4, colors.HexColor("#9A9A9A")),
+               ("LINEBELOW", (a_, 1), (b_, 1), 1.2, BV_RED), ("LINEBELOW", (a_, -1), (b_, -1), 0.5, GRAY_300)]
+    alert_cells = []
     for i, (code, f) in enumerate(res["funds"].items(), start=2):
         if i % 2 == 1:
-            st.append(("BACKGROUND", (0, i), (-1, i), LIGHT))
+            st.append(("BACKGROUND", (0, i), (0, i), LIGHT))
+            st += [("BACKGROUND", (c0(j), i), (c0(j) + 2, i), LIGHT) for j in range(n)]
         if "error" in f:
-            rows.append([Paragraph(f"<b>{code}</b>", TC), Paragraph(escape(f["error"]), TC)] + [""] * 11)
+            rows.append([Paragraph(f"<b>{code}</b>", TC), Paragraph(escape(f["error"]), TC)] + [""] * (4 * n - 1))
             st.append(("SPAN", (1, i), (-1, i)))
             continue
         t = f["table"]
@@ -241,12 +250,13 @@ def _summary_page(res, story):
             limit = ALERT_WEEK_PT if p == "Hafta" else (ALERT_YTD_PT if p == "Yıl başı" else 1e9)
             hit = abs(r.Fark * 100) > limit
             col = "#CC1717" if hit else "#1D1D1D"
-            row += [Paragraph(pct(r.Fon), TCR), Paragraph(pct(r["Ölçüt"]), TCR),
+            row += ["", Paragraph(pct(r.Fon), TCR), Paragraph(pct(r["Ölçüt"]), TCR),
                     Paragraph(f"<font color='{col}'><b>{pt(r.Fark)}</b></font>", TCR)]
             if hit:
-                st.append(("BACKGROUND", (3 + 3 * j, i), (3 + 3 * j, i), ALERT_BG))
+                alert_cells.append(("BACKGROUND", (c0(j) + 2, i), (c0(j) + 2, i), ALERT_BG))
         rows.append(row)
-    tbl = Table(rows, colWidths=[14 * mm] + [14 * mm] * 12, repeatRows=2)
+    st += alert_cells
+    tbl = Table(rows, colWidths=[14 * mm] + [2.5 * mm, 13.6 * mm, 13.6 * mm, 13.6 * mm] * n, repeatRows=2)
     tbl.setStyle(TableStyle(st))
     story.append(tbl)
     story.append(Paragraph("† Ölçütte vekil seri var (MTD: S&amp;P World Materials yerine MSCI World Materials). "

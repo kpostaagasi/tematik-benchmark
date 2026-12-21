@@ -125,7 +125,7 @@ def compute(raw, today=None):
             "fund_dates": pd.Index(fp.index[nxt_pos])[d >= ytd0], "bench_daily": br.loc[dy], "levels": lv.loc[dy],
             "alerts": alerts, "has_proxy": any(SERIES[l.key][4] for l in legs),
         }
-    # funds ordered by YTD fund return, best first; funds that failed go last
+    # funds ordered by YTD gap (fund - benchmark), best first; funds that failed go last
     res["funds"] = dict(sorted(res["funds"].items(),
-                               key=lambda kv: -kv[1]["table"].loc["Yıl başı", "Fon"] if "table" in kv[1] else float("inf")))
+                               key=lambda kv: -kv[1]["table"].loc["Yıl başı", "Fark"] if "table" in kv[1] else float("inf")))
     return res
