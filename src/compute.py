@@ -55,9 +55,11 @@ def compute(raw, today=None):
     days = cal.index
     # the aligned comparison needs a fund price dated after the last benchmark day
     fund_last = min(s.index[-1] for s in raw["funds"].values())
-    end = days[days < fund_last][-1] if (days < fund_last).any() else None
-    if end is None:
-        raise DataError("Fon fiyatı yok")
+    if fund_last <= days[-1]:
+        late = [c for c, s in raw["funds"].items() if s.index[-1] <= days[-1]]
+        raise DataError(f"{days[-1]:%d.%m.%Y} kapanışını yansıtan TEFAS fiyatı henüz yok ({', '.join(late)}); "
+                        "rapor eksik haftayla gönderilmedi")
+    end = days[-1]
     if (today - end).days > MAX_STALE_DAYS:
         raise DataError(f"Son ortak veri günü {end:%d.%m.%Y}, {MAX_STALE_DAYS} günden eski")
     base = periods(days, end)

@@ -53,6 +53,7 @@ TC = ParagraphStyle("tc", fontName="PJ", fontSize=7.2, leading=8.8, textColor=BV
 TCR = ParagraphStyle("tcr", parent=TC, alignment=2)
 TH = ParagraphStyle("th", fontName="PJB", fontSize=7.2, leading=8.8, textColor=colors.white)
 THR = ParagraphStyle("thr", parent=TH, alignment=2)
+THC = ParagraphStyle("thc", parent=TH, alignment=1)
 W = 182 * mm
 
 
@@ -100,7 +101,9 @@ def _table(data, widths, styles=()):
 TR_MONTHS = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"]
 
 
-def _months(ax):
+def _months(ax, idx=None):
+    if idx is not None:
+        ax.set_xlim(idx[0], idx[-1])
     ax.xaxis.set_major_locator(mdates.MonthLocator())
     ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: (lambda d: f"{TR_MONTHS[d.month - 1]} {d:%y}")(mdates.num2date(v))))
 
@@ -129,40 +132,111 @@ def _chart(f, code):
     ax2.axhline(0, color="#666666", lw=0.5)
     ax2.set_ylabel("Fark (puan)")
     ax2.grid(alpha=0.25, lw=0.4)
-    ax2.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:+.0f}"))
+    ax2.yaxis.set_major_formatter(FuncFormatter(lambda v, _: "0" if round(v) == 0 else f"{v:+.0f}"))
     for a in (ax, ax2):
         a.spines[["top", "right"]].set_visible(False)
-    _months(ax2)
+    _months(ax2, gap.index)
     fig.autofmt_xdate()
     return fig
+
+
+def ytd_gap_chart(res, figsize=(7.2, 2.6)):
+    fig, ax = plt.subplots(figsize=figsize)
+    pal = [HEX["red"], HEX["black"], HEX["blue"], HEX["gray"], HEX["lightblue"]]
+    idx = None
+    for k, (code, f) in enumerate(res["funds"].items()):
+        if "error" in f:
+            continue
+        g = (f["fund_idx"] - f["bench_idx"]) * 100
+        idx = g.index
+        ax.plot(g.index, g.values, lw=1.2, color=pal[k % len(pal)], label=code)
+    ax.axhline(0, color="#666666", lw=0.5)
+    ax.set_ylabel("Yıl başından fark (puan)")
+    ax.grid(alpha=0.25, lw=0.4)
+    ax.legend(ncol=5, frameon=False, loc="upper left")
+    ax.spines[["top", "right"]].set_visible(False)
+    _months(ax, idx)
+    fig.autofmt_xdate()
+    return fig
+
+
+def week_chart(res, figsize=(7.2, 2.3)):
+    from .config import ALERT_WEEK_PT
+    codes = [c for c, f in res["funds"].items() if "error" not in f]
+    fr = [res["funds"][c]["table"].loc["Hafta", "Fon"] * 100 for c in codes]
+    br = [res["funds"][c]["table"].loc["Hafta", "Ölçüt"] * 100 for c in codes]
+    x = range(len(codes))
+    fig, ax = plt.subplots(figsize=figsize)
+    ax.bar([i - 0.19 for i in x], fr, 0.38, color=HEX["red"], label="Fon")
+    ax.bar([i + 0.19 for i in x], br, 0.38, color=HEX["black"], label="Ölçüt")
+    for i, (a, b) in enumerate(zip(fr, br)):
+        gap = a - b
+        top = max(a, b, 0)
+        ax.text(i, top + 0.25, f"fark {gap:+.2f}".replace(".", ","), ha="center", va="bottom", fontsize=6.5,
+                color="#CC1717" if abs(gap) > ALERT_WEEK_PT else "#1D1D1D", fontweight="bold")
+    ax.axhline(0, color="#666666", lw=0.5)
+    ax.set_xticks(list(x), codes)
+    ax.set_ylabel("Haftalık getiri (%)")
+    lo, hi = min(fr + br + [0]), max(fr + br + [0])
+    ax.set_ylim(lo - 0.6 if lo < 0 else 0, hi + 1.2)
+    ax.legend(frameon=False, loc="upper left", ncol=2)
+    ax.grid(axis="y", alpha=0.25, lw=0.4)
+    ax.spines[["top", "right"]].set_visible(False)
+    return fig
+
+
+def save_mail_charts(res, out_dir):
+    """PNG charts embedded in the mail body."""
+    paths = {}
+    for name, fn in [("week", week_chart), ("ytd", ytd_gap_chart)]:
+        fig = fn(res, figsize=(6.4, 2.4))
+        paths[name] = os.path.join(out_dir, f"mail_{name}.png")
+        fig.savefig(paths[name], dpi=170, bbox_inches="tight", facecolor="white")
+        plt.close(fig)
+    return paths
 
 
 def _summary_page(res, story):
     from .config import ALERT_WEEK_PT, ALERT_YTD_PT
     story.append(Paragraph("Özet", H1))
     story.append(Paragraph(
-        f"Ölçüt kapanışı <b>{res['end']:%d.%m.%Y}</b>. Fark = fon − ölçüt, puan (zaman uyumlu). "
+        f"Ölçüt kapanışı <b>{res['end']:%d.%m.%Y}</b>. Fark = fon getirisi − ölçüt getirisi (puan). "
         f"Kırmızı: haftalık ±{ALERT_WEEK_PT:g} veya yıl başından ±{ALERT_YTD_PT:g} puan eşiği aşıldı.", B))
     story.append(Spacer(1, 4))
-    head = ["Fon"] + [f"{PERIOD_LABEL[p]}<br/>fon / ölçüt / <b>fark</b>" for p in PERIODS] + ["YB fark<br/>aynı gün"]
-    data, st = [head], []
-    for i, (code, f) in enumerate(res["funds"].items(), start=1):
+    g1 = ["", PERIOD_LABEL["Hafta"], "", "", PERIOD_LABEL["Ay başı"], "", "", PERIOD_LABEL["Yıl başı"], "", ""]
+    g2 = ["Fon"] + ["Fon", "Ölçüt", "<b>Fark</b>"] * 3
+    rows = [[Paragraph(x, THC) for x in g1], [Paragraph(x, TH if j == 0 else THR) for j, x in enumerate(g2)]]
+    st = [("SPAN", (1, 0), (3, 0)), ("SPAN", (4, 0), (6, 0)), ("SPAN", (7, 0), (9, 0)),
+          ("BACKGROUND", (0, 0), (-1, 1), BV_BLACK), ("LINEBELOW", (0, 1), (-1, 1), 1.2, BV_RED),
+          ("LINEBELOW", (1, 0), (-1, 0), 0.4, GRAY_700),
+          ("LINEBEFORE", (4, 0), (4, -1), 0.5, GRAY_300), ("LINEBEFORE", (7, 0), (7, -1), 0.5, GRAY_300),
+          ("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("TOPPADDING", (0, 0), (-1, -1), 2.2),
+          ("BOTTOMPADDING", (0, 0), (-1, -1), 2.2), ("LEFTPADDING", (0, 0), (-1, -1), 3),
+          ("RIGHTPADDING", (0, 0), (-1, -1), 3), ("LINEBELOW", (0, -1), (-1, -1), 0.5, GRAY_300)]
+    for i, (code, f) in enumerate(res["funds"].items(), start=2):
+        if i % 2 == 1:
+            st.append(("BACKGROUND", (0, i), (-1, i), LIGHT))
         if "error" in f:
-            data.append([code, f["error"], "", "", ""])
+            rows.append([Paragraph(f"<b>{code}</b>", TC), Paragraph(escape(f["error"]), TC)] + [""] * 8)
+            st.append(("SPAN", (1, i), (-1, i)))
             continue
         t = f["table"]
-        row = [f"<b>{code}</b>" + (" †" if f["has_proxy"] else "")]
-        for j, p in enumerate(PERIODS, start=1):
+        row = [Paragraph(f"<b>{code}</b>" + (" †" if f["has_proxy"] else ""), TC)]
+        for j, p in enumerate(PERIODS):
             r = t.loc[p]
             limit = ALERT_WEEK_PT if p == "Hafta" else (ALERT_YTD_PT if p == "Yıl başı" else 1e9)
-            col = "#CC1717" if abs(r.Fark * 100) > limit else "#1D1D1D"
-            row.append(f"{pct(r.Fon)} / {pct(r['Ölçüt'])} / <font color='{col}'><b>{pt(r.Fark)}</b></font>")
-            if abs(r.Fark * 100) > limit:
-                st.append(("BACKGROUND", (j, i), (j, i), ALERT_BG))
-        row.append(pt(t.loc["Yıl başı", "Fark (aynı gün)"]))
-        data.append(row)
-    story.append(_table(data, [18 * mm, 47 * mm, 47 * mm, 47 * mm, 23 * mm], st))
-    story.append(Paragraph("† Ölçütte vekil seri var (MTD: MSCI World Materials).", S))
+            hit = abs(r.Fark * 100) > limit
+            col = "#CC1717" if hit else "#1D1D1D"
+            row += [Paragraph(pct(r.Fon), TCR), Paragraph(pct(r["Ölçüt"]), TCR),
+                    Paragraph(f"<font color='{col}'><b>{pt(r.Fark)}</b></font>", TCR)]
+            if hit:
+                st.append(("BACKGROUND", (3 + 3 * j, i), (3 + 3 * j, i), ALERT_BG))
+        rows.append(row)
+    tbl = Table(rows, colWidths=[18 * mm] + [18.2 * mm] * 9, repeatRows=2)
+    tbl.setStyle(TableStyle(st))
+    story.append(tbl)
+    story.append(Paragraph("† Ölçütte vekil seri var (MTD: S&amp;P World Materials yerine MSCI World Materials). "
+                           "Fon getirisi, ölçüt kapanışını yansıtan ilk TEFAS fiyatıyla hesaplanır; ayrıntı son sayfada.", S))
 
     story.append(Paragraph("Uyarılar", H2))
     al = [(c, a) for c, f in res["funds"].items() for a in f.get("alerts", [])]
@@ -170,23 +244,10 @@ def _summary_page(res, story):
         story.append(Paragraph("Bu hafta eşik aşan fon yok.", B))
     for c, a in al:
         story.append(Paragraph(f"<b>{c}</b>: {a}", B))
-
+    story.append(Paragraph("Bu hafta: fon ve ölçüt getirisi", H2))
+    story.append(_img(week_chart(res)))
     story.append(Paragraph("Yıl başından fark (fon − ölçüt, puan)", H2))
-    fig, ax = plt.subplots(figsize=(7.2, 2.6))
-    pal = [HEX["red"], HEX["black"], HEX["blue"], HEX["gray"], HEX["lightblue"]]
-    for k, (code, f) in enumerate(res["funds"].items()):
-        if "error" in f:
-            continue
-        g = (f["fund_idx"] - f["bench_idx"]) * 100
-        ax.plot(g.index, g.values, lw=1.2, color=pal[k % len(pal)], label=code)
-    ax.axhline(0, color="#666666", lw=0.5)
-    ax.set_ylabel("Yıl başından fark (puan)")
-    ax.grid(alpha=0.25, lw=0.4)
-    ax.legend(ncol=5, frameon=False, loc="upper left")
-    ax.spines[["top", "right"]].set_visible(False)
-    _months(ax)
-    fig.autofmt_xdate()
-    story.append(_img(fig))
+    story.append(_img(ytd_gap_chart(res)))
 
 
 def _fund_page(code, f, res, story):
@@ -197,7 +258,7 @@ def _fund_page(code, f, res, story):
         story.append(Paragraph("<font color='#CC1717'><b>Uyarı:</b> " + "; ".join(f["alerts"]) + "</font>", B))
     story.append(Spacer(1, 4))
     t = f["table"]
-    data = [["Dönem", "Başlangıç", "Fon", "Ölçüt", "Fark (puan)", "Fon aynı gün", "Fark aynı gün"]]
+    data = [["Dönem", "Başlangıç", "Fon", "Ölçüt", "Fark (puan)", "Fon (aynı tarih)", "Fark (aynı tarih)"]]
     st = []
     for i, p in enumerate(PERIODS, start=1):
         r = t.loc[p]
@@ -243,11 +304,11 @@ def write_pdf(res, path):
     story.append(Paragraph("Seri seçimleri", H2))
     for line in [
         "\"BIST Teknoloji Ağırlık Sınırlamalı Getiri (XTKJS)\" tüm fonlarda XTKJS_CFCNTLTL getiri endeksiyle hesaplanır "
-        "(Aktif Portföy CPU'nun aynı ölçüt için yayımladığı 2026 ilk yarı getirisi bu seriyle birebir tutar).",
+        "(aynı ölçütü kullanan başka bir fonun yayımlanmış 2026 ilk yarı ölçüt getirisi bu seriyle birebir tutmaktadır).",
         "RUT'taki \"Nasdaq CTA AI & Robotics Total Return (NQROBO)\" için toplam getiri versiyonu NQROBOT kullanılır; "
         "NQROBO kodu Nasdaq'ta fiyat endeksidir.",
         "MTD izahnamesindeki SPDL15UP kodu Bloomberg kuralına göre fiyat endeksini gösterebilir; ölçüt adı \"Net Total "
-        "Return\" olduğu için net getiri esas alınmıştır (operasyon ekibiyle teyit edilecek).",
+        "Return\" olduğu için net getiri versiyonu esas alınmıştır.",
     ]:
         story.append(Paragraph("• " + escape(line), B))
     story.append(Paragraph("Kaynaklar", H2))

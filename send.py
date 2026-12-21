@@ -16,7 +16,7 @@ date = dt.date.fromisoformat(os.path.basename(pdf).rsplit("_", 1)[1][:10])
 if (dt.date.today() - date).days > 6:
     sys.exit(f"Rapor bayat ({date}); gönderilmedi.")
 
-user = os.environ["SMTP_USER"]
+user = os.environ.get("SMTP_USER", "preview@example.com")
 m = EmailMessage()
 m["From"] = user
 m["To"] = os.environ["MAIL_TO"]
@@ -30,9 +30,19 @@ m.set_content(
     + open(f"{OUT}/summary.txt").read()
     + "\n\nSorularınız ve yorumlarınız için bana ulaşabilirsiniz.\n\nSaygılarımla,\nKamil Postaagasi"
 )
+html = os.path.join(OUT, "summary.html")
+if os.path.exists(html):
+    m.add_alternative(open(html, encoding="utf-8").read(), subtype="html")
+    body = m.get_payload()[-1]
+    for cid, png in [("chart_week", "mail_week.png"), ("chart_ytd", "mail_ytd.png")]:
+        body.add_related(open(os.path.join(OUT, png), "rb").read(), maintype="image", subtype="png",
+                         cid=f"<{cid}>", filename=png, disposition="inline")
 for f, (mt, st) in [(pdf, ("application", "pdf")),
                     (xlsx, ("application", "vnd.openxmlformats-officedocument.spreadsheetml.sheet"))]:
     m.add_attachment(open(f, "rb").read(), maintype=mt, subtype=st, filename=os.path.basename(f))
+if os.environ.get("DRY_RUN"):  # write the message to disk instead of sending
+    open(os.path.join(OUT, "preview.eml"), "wb").write(bytes(m))
+    sys.exit("DRY_RUN: preview.eml yazıldı, gönderilmedi.")
 with smtplib.SMTP_SSL("smtp.gmail.com", 465) as s:
     s.login(user, os.environ["SMTP_PASS"])
     s.send_message(m)

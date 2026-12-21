@@ -9,8 +9,8 @@ import sys
 
 from src.compute import DataError, compute
 from src.fetch import fetch_all
-from src.pdf import write_pdf
-from src.report_text import summary
+from src.pdf import save_mail_charts, write_pdf
+from src.report_text import summary, summary_html
 from src.xl import write_xlsx
 
 
@@ -42,6 +42,8 @@ def main():
     write_xlsx(res, raw, stem + ".xlsx")
     write_pdf(res, stem + ".pdf")
     open(f"{out}/summary.txt", "w").write(summary(res))
+    save_mail_charts(res, out)
+    open(f"{out}/summary.html", "w").write(summary_html(res, {"week": "chart_week", "ytd": "chart_ytd"}))
     print("== yazıldı:", stem + ".pdf/.xlsx", "ve summary.txt")  # contents are not printed (public CI logs)
 
 
