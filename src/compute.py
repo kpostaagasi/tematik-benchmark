@@ -122,6 +122,7 @@ def compute(raw, today=None):
         res["funds"][code] = {
             "name": name, "legs": legs, "table": tab, "legtable": legtab,
             "fund_idx": rebase(fidx), "fund_idx_same": rebase(sidx), "bench_idx": rebase(bidx),
+            "fund_idx_full": fidx, "bench_idx_full": bidx,      # whole window (3-month base may precede YTD)
             "fund_dates": pd.Index(fp.index[nxt_pos])[d >= ytd0], "bench_daily": br.loc[dy], "levels": lv.loc[dy],
             "alerts": alerts, "has_proxy": any(SERIES[l.key][4] for l in legs),
         }

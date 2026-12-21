@@ -141,35 +141,35 @@ def _chart(f, code):
     return fig
 
 
-def fund_grid_chart(res, figsize=(7.2, 4.6)):
-    """Small multiples: each fund vs its benchmark since year start (=100)."""
+def fund_grid_chart(res, figsize=None):
+    """One row per fund: fund vs benchmark over the last 3 months and year to date (period start = 100)."""
     items = [(c, f) for c, f in res["funds"].items() if "error" not in f]
     n = len(items)
-    cols = 3 if n > 4 else 2
-    rows = -(-n // cols)
-    fig, axes = plt.subplots(rows, cols, figsize=figsize, sharex=True, squeeze=False)
-    for ax, (code, f) in zip(axes.flat, items):
-        fi, bi = f["fund_idx"] * 100, f["bench_idx"] * 100
-        ax.plot(bi.index, bi.values, color=HEX["black"], lw=1.0, ls=(0, (4, 1.5)), label="Ölçüt")
-        ax.plot(fi.index, fi.values, color=HEX["red"], lw=1.3, label="Fon")
-        ax.axhline(100, color="#BBBBBB", lw=0.5)
-        y = f["table"].loc["Yıl başı"]
-        ax.set_title(f"{code}   fon {pct(y.Fon, 1)} · ölçüt {pct(y['Ölçüt'], 1)}", fontsize=7.5, loc="left",
-                     fontweight="bold", color="#1D1D1D")
-        ax.grid(alpha=0.25, lw=0.4)
-        ax.spines[["top", "right"]].set_visible(False)
-        ax.xaxis.set_major_locator(mdates.MonthLocator(bymonth=[1, 4, 7, 10]))
-        ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: (lambda d: f"{TR_MONTHS[d.month - 1]} {d:%y}")(mdates.num2date(v))))
-        ax.set_xlim(fi.index[0], fi.index[-1])
-        ax.tick_params(labelsize=6.5)
-    for i, ax in enumerate(axes.flat):
-        if i >= n:
-            ax.axis("off")
-        elif i + cols >= n:            # nothing below: show its own date labels
-            ax.tick_params(labelbottom=True)
-    h, l = axes.flat[0].get_legend_handles_labels()
-    fig.legend(h, l, loc="lower right", ncol=2, frameon=False, bbox_to_anchor=(0.97, 0.12) if n % cols else (0.98, 0.0))
-    fig.tight_layout(h_pad=1.2, w_pad=1.0)
+    fig, axes = plt.subplots(n, 2, figsize=figsize or (7.2, 1.55 * n + 0.4), sharex="col", squeeze=False)
+    tick = lambda v, _: (lambda d: f"{TR_MONTHS[d.month - 1]} {d:%y}")(mdates.num2date(v))
+    for row, (code, f) in zip(axes, items):
+        for ax, p, label in [(row[0], "3 Ay", "Son 3 ay"), (row[1], "Yıl başı", "Yıl başından")]:
+            b0 = res["base"][p]
+            fi = f["fund_idx_full"].loc[b0:] / f["fund_idx_full"][b0] * 100
+            bi = f["bench_idx_full"].loc[b0:] / f["bench_idx_full"][b0] * 100
+            ax.plot(bi.index, bi.values, color=HEX["black"], lw=1.0, ls=(0, (4, 1.5)), label="Ölçüt")
+            ax.plot(fi.index, fi.values, color=HEX["red"], lw=1.3, label="Fon")
+            ax.axhline(100, color="#BBBBBB", lw=0.5)
+            r = f["table"].loc[p]
+            ax.set_title(f"{code} · {label}   fon {pct(r.Fon, 1)} · ölçüt {pct(r['Ölçüt'], 1)} · fark {pt(r.Fark, 1)}",
+                         fontsize=7, loc="left", fontweight="bold", color="#1D1D1D")
+            ax.set_xlim(fi.index[0], fi.index[-1])
+            ax.grid(alpha=0.25, lw=0.4)
+            ax.spines[["top", "right"]].set_visible(False)
+            ax.tick_params(labelsize=6.2)
+            ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:.0f}"))
+    axes[0, 0].xaxis.set_major_locator(mdates.MonthLocator())
+    axes[0, 1].xaxis.set_major_locator(mdates.MonthLocator(bymonth=[1, 3, 5, 7, 9, 11]))
+    for ax in axes[0]:
+        ax.xaxis.set_major_formatter(FuncFormatter(tick))
+    h, l = axes[0, 0].get_legend_handles_labels()
+    fig.legend(h[::-1], l[::-1], loc="upper right", ncol=2, frameon=False, fontsize=7, bbox_to_anchor=(1, 1.0))
+    fig.tight_layout(h_pad=0.9, w_pad=1.2, rect=(0, 0, 1, 0.975))
     return fig
 
 
@@ -201,7 +201,8 @@ def week_chart(res, figsize=(7.2, 2.3)):
 def save_mail_charts(res, out_dir):
     """PNG charts embedded in the mail body."""
     paths = {}
-    for name, fn, size in [("week", week_chart, (6.4, 2.4)), ("funds", fund_grid_chart, (6.4, 4.2))]:
+    n = sum("error" not in f for f in res["funds"].values())
+    for name, fn, size in [("week", week_chart, (6.4, 2.4)), ("funds", fund_grid_chart, (6.4, 1.45 * n + 0.4))]:
         fig = fn(res, figsize=size)
         paths[name] = os.path.join(out_dir, f"mail_{name}.png")
         fig.savefig(paths[name], dpi=170, bbox_inches="tight", facecolor="white")
@@ -270,8 +271,11 @@ def _summary_page(res, story):
         story.append(Paragraph(f"<b>{c}</b>: {a}", B))
     story.append(Paragraph("Bu hafta: fon ve ölçüt getirisi", H2))
     story.append(_img(week_chart(res)))
-    story.append(Paragraph("Yıl başından: fon ve ölçüt (yıl başı = 100)", H2))
-    story.append(_img(fund_grid_chart(res, figsize=(7.2, 3.9))))
+    story.append(PageBreak())
+    story.append(Paragraph("Fon ve ölçüt: son 3 ay ve yıl başından", H1))
+    story.append(Paragraph("Dönem başı = 100. Fonlar yıl başından farka göre sıralıdır.", S))
+    story.append(Spacer(1, 3))
+    story.append(_img(fund_grid_chart(res)))
 
 
 def _fund_page(code, f, res, story):

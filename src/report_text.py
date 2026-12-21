@@ -104,7 +104,7 @@ def summary_html(res, cids):
 </table>
 <p style="margin:10px 0 2px;color:{red};font-weight:700">Uyarılar</p>{alerts}
 <p style="margin:14px 0 0;font-weight:700">Bu hafta: fon ve ölçüt getirisi</p>{img(cids['week'], 'Haftalık getiri')}
-<p style="margin:0;font-weight:700">Yıl başından: fon ve ölçüt (yıl başı = 100)</p>{img(cids['funds'], 'Fon ve ölçüt')}
+<p style="margin:0;font-weight:700">Fon ve ölçüt: son 3 ay ve yıl başından (dönem başı = 100)</p>{img(cids['funds'], 'Fon ve ölçüt')}
 <p style="color:{gray};font-size:11px">Fark = fon getirisi − ölçüt getirisi (puan). Kırmızı: haftalık ±{ALERT_WEEK_PT:g} veya yıl başından ±{ALERT_YTD_PT:g} puan eşiği aşıldı. MTD ölçütünde S&amp;P World Materials yerine MSCI World Materials vekil seri olarak kullanılır. Ayrıntılar ekteki PDF'te, günlük seriler Excel dosyasındadır.</p>
 <p>Sorularınız ve yorumlarınız için bana ulaşabilirsiniz.</p>
 <p>Saygılarımla,<br>Kamil Postaagasi</p>
