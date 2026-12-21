@@ -32,10 +32,11 @@ class TestCompute(unittest.TestCase):
         self.assertEqual(b["Yıl başı"], pd.Timestamp("2025-12-31"))
         self.assertEqual(b["Ay başı"], pd.Timestamp("2026-02-27"))
         self.assertEqual(b["Hafta"], pd.Timestamp("2026-03-06"))
+        self.assertEqual(b["3 Ay"], pd.Timestamp("2025-12-12"))
 
     def test_contributions_sum_to_benchmark(self):
         for code, f in self.res["funds"].items():
-            for p in ["Hafta", "Ay başı", "Yıl başı"]:
+            for p in ["Hafta", "Ay başı", "3 Ay", "Yıl başı"]:
                 self.assertAlmostEqual(f["legtable"][f"{p} katkı"].sum(), f["table"].loc[p, "Ölçüt"], places=10, msg=code)
 
     def test_daily_chaining_and_fx(self):
@@ -55,6 +56,10 @@ class TestCompute(unittest.TestCase):
         nxt = lambda t: fp[fp.index > t].iloc[0]
         self.assertAlmostEqual(f["table"].loc["Yıl başı", "Fon"], nxt(end) / nxt(y0) - 1, places=12)
         self.assertAlmostEqual(f["table"].loc["Yıl başı", "Fon (aynı gün)"], fp[end] / fp[y0] - 1, places=12)
+
+    def test_funds_sorted_by_ytd(self):
+        y = [f["table"].loc["Yıl başı", "Fon"] for f in self.res["funds"].values()]
+        self.assertEqual(y, sorted(y, reverse=True))
 
     def test_stale_data_stops(self):
         with self.assertRaises(C.DataError):

@@ -38,11 +38,12 @@ plt.rcParams.update({"font.family": "Plus Jakarta Sans", "font.size": 7, "axes.e
 BV_RED = colors.HexColor("#E23030")
 BV_RED_DARK = colors.HexColor("#CC1717")
 BV_BLACK = colors.HexColor("#1D1D1D")
+HEAD_GRAY = colors.HexColor("#7C7C7C")   # table headers
 GRAY_700 = colors.HexColor("#7C7C7C")
 GRAY_300 = colors.HexColor("#E6E6E6")
 LIGHT = colors.HexColor("#F6F6F6")
 ALERT_BG = colors.HexColor("#FDECEC")
-HEX = {"red": "#E23030", "black": "#1D1D1D", "green": "#36B37E", "blue": "#0699C7", "gray": "#8E8E8E",
+HEX = {"red": "#E23030", "black": "#8E8E8E", "green": "#36B37E", "blue": "#0699C7", "gray": "#8E8E8E",
        "lightblue": "#3DCAF7"}
 
 H1 = ParagraphStyle("h1", fontName="PJB", fontSize=14, textColor=BV_BLACK, spaceAfter=3, leading=17)
@@ -89,7 +90,7 @@ def _table(data, widths, styles=()):
         rows.append([Paragraph(str(x), (TH if j == 0 else THR) if i == 0 else (TC if j == 0 else TCR))
                      for j, x in enumerate(row)])
     t = Table(rows, colWidths=widths, repeatRows=1)
-    st = [("BACKGROUND", (0, 0), (-1, 0), BV_BLACK), ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+    st = [("BACKGROUND", (0, 0), (-1, 0), HEAD_GRAY), ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
           ("TOPPADDING", (0, 0), (-1, -1), 2), ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
           ("LEFTPADDING", (0, 0), (-1, -1), 3), ("RIGHTPADDING", (0, 0), (-1, -1), 3),
           ("LINEBELOW", (0, 0), (-1, 0), 1.2, BV_RED), ("LINEBELOW", (0, -1), (-1, -1), 0.5, GRAY_300)]
@@ -154,7 +155,7 @@ def fund_grid_chart(res, figsize=(7.2, 4.6)):
         ax.axhline(100, color="#BBBBBB", lw=0.5)
         y = f["table"].loc["Yıl başı"]
         ax.set_title(f"{code}   fon {pct(y.Fon, 1)} · ölçüt {pct(y['Ölçüt'], 1)}", fontsize=7.5, loc="left",
-                     fontweight="bold", color=HEX["black"])
+                     fontweight="bold", color="#1D1D1D")
         ax.grid(alpha=0.25, lw=0.4)
         ax.spines[["top", "right"]].set_visible(False)
         ax.xaxis.set_major_locator(mdates.MonthLocator(bymonth=[1, 4, 7, 10]))
@@ -191,7 +192,7 @@ def week_chart(res, figsize=(7.2, 2.3)):
     ax.set_ylabel("Haftalık getiri (%)")
     lo, hi = min(fr + br + [0]), max(fr + br + [0])
     ax.set_ylim(lo - 0.6 if lo < 0 else 0, hi + 1.2)
-    ax.legend(frameon=False, loc="upper left", ncol=2)
+    ax.legend(frameon=False, loc="lower right", bbox_to_anchor=(1, 1.0), ncol=2)
     ax.grid(axis="y", alpha=0.25, lw=0.4)
     ax.spines[["top", "right"]].set_visible(False)
     return fig
@@ -212,16 +213,17 @@ def _summary_page(res, story):
     from .config import ALERT_WEEK_PT, ALERT_YTD_PT
     story.append(Paragraph("Özet", H1))
     story.append(Paragraph(
-        f"Ölçüt kapanışı <b>{res['end']:%d.%m.%Y}</b>. Fark = fon getirisi − ölçüt getirisi (puan). "
+        f"Ölçüt kapanışı <b>{res['end']:%d.%m.%Y}</b>. Fonlar yıl başından getiriye göre sıralıdır. Fark = fon getirisi − ölçüt getirisi (puan). "
         f"Kırmızı: haftalık ±{ALERT_WEEK_PT:g} veya yıl başından ±{ALERT_YTD_PT:g} puan eşiği aşıldı.", B))
     story.append(Spacer(1, 4))
-    g1 = ["", PERIOD_LABEL["Hafta"], "", "", PERIOD_LABEL["Ay başı"], "", "", PERIOD_LABEL["Yıl başı"], "", ""]
-    g2 = ["Fon"] + ["Fon", "Ölçüt", "<b>Fark</b>"] * 3
+    g1 = [""] + [x for p in PERIODS for x in (PERIOD_LABEL[p], "", "")]
+    g2 = ["Fon"] + ["Fon", "Ölçüt", "<b>Fark</b>"] * len(PERIODS)
     rows = [[Paragraph(x, THC) for x in g1], [Paragraph(x, TH if j == 0 else THR) for j, x in enumerate(g2)]]
-    st = [("SPAN", (1, 0), (3, 0)), ("SPAN", (4, 0), (6, 0)), ("SPAN", (7, 0), (9, 0)),
-          ("BACKGROUND", (0, 0), (-1, 1), BV_BLACK), ("LINEBELOW", (0, 1), (-1, 1), 1.2, BV_RED),
+    st = [("SPAN", (1, 0), (3, 0)), ("SPAN", (4, 0), (6, 0)), ("SPAN", (7, 0), (9, 0)), ("SPAN", (10, 0), (12, 0)),
+          ("BACKGROUND", (0, 0), (-1, 1), HEAD_GRAY), ("LINEBELOW", (0, 1), (-1, 1), 1.2, BV_RED),
           ("LINEBELOW", (1, 0), (-1, 0), 0.4, GRAY_700),
           ("LINEBEFORE", (4, 0), (4, -1), 0.5, GRAY_300), ("LINEBEFORE", (7, 0), (7, -1), 0.5, GRAY_300),
+          ("LINEBEFORE", (10, 0), (10, -1), 0.5, GRAY_300),
           ("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("TOPPADDING", (0, 0), (-1, -1), 2.2),
           ("BOTTOMPADDING", (0, 0), (-1, -1), 2.2), ("LEFTPADDING", (0, 0), (-1, -1), 3),
           ("RIGHTPADDING", (0, 0), (-1, -1), 3), ("LINEBELOW", (0, -1), (-1, -1), 0.5, GRAY_300)]
@@ -229,7 +231,7 @@ def _summary_page(res, story):
         if i % 2 == 1:
             st.append(("BACKGROUND", (0, i), (-1, i), LIGHT))
         if "error" in f:
-            rows.append([Paragraph(f"<b>{code}</b>", TC), Paragraph(escape(f["error"]), TC)] + [""] * 8)
+            rows.append([Paragraph(f"<b>{code}</b>", TC), Paragraph(escape(f["error"]), TC)] + [""] * 11)
             st.append(("SPAN", (1, i), (-1, i)))
             continue
         t = f["table"]
@@ -244,7 +246,7 @@ def _summary_page(res, story):
             if hit:
                 st.append(("BACKGROUND", (3 + 3 * j, i), (3 + 3 * j, i), ALERT_BG))
         rows.append(row)
-    tbl = Table(rows, colWidths=[18 * mm] + [18.2 * mm] * 9, repeatRows=2)
+    tbl = Table(rows, colWidths=[14 * mm] + [14 * mm] * 12, repeatRows=2)
     tbl.setStyle(TableStyle(st))
     story.append(tbl)
     story.append(Paragraph("† Ölçütte vekil seri var (MTD: S&amp;P World Materials yerine MSCI World Materials). "

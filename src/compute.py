@@ -43,6 +43,7 @@ def periods(days, end):
     return {
         "Hafta": prev(d <= end - pd.Timedelta(days=7)),
         "Ay başı": prev(d < pd.Timestamp(end.year, end.month, 1)),
+        "3 Ay": prev(d <= end - pd.DateOffset(months=3)),
         "Yıl başı": prev(d < pd.Timestamp(end.year, 1, 1)),
     }
 
@@ -64,9 +65,11 @@ def compute(raw, today=None):
         raise DataError(f"Son ortak veri günü {end:%d.%m.%Y}, {MAX_STALE_DAYS} günden eski")
     base = periods(days, end)
     ytd0 = base["Yıl başı"]
-    d = days[(days >= ytd0) & (days <= end)]
+    first = min(base.values())                       # 3-month base precedes Jan 1 in Q1
+    d = days[(days >= first) & (days <= end)]
+    dy = d[d >= ytd0]                                # charts and daily sheets: year to date
 
-    res = {"end": end, "base": base, "days": d, "funds": {}, "stale": [], "missing": []}
+    res = {"end": end, "base": base, "days": dy, "funds": {}, "stale": [], "missing": []}
     for key, s in raw["series"].items():
         if (end - s.index[-1]).days > 5:
             res["stale"].append((key, s.index[-1]))
@@ -80,7 +83,7 @@ def compute(raw, today=None):
         lv = pd.DataFrame({l.key: try_levels(raw, l.key, d) for l in legs})
         if lv.iloc[0].isna().any():
             bad = list(lv.columns[lv.iloc[0].isna()])
-            res["funds"][code] = {"name": name, "error": "Yıl başı değeri yok: " + ", ".join(bad)}
+            res["funds"][code] = {"name": name, "error": "Dönem başı değeri yok: " + ", ".join(bad)}
             continue
         r = lv.pct_change().fillna(0.0)
         w = pd.Series({l.key: l.weight for l in legs})
@@ -115,9 +118,14 @@ def compute(raw, today=None):
             alerts.append(f"Haftalık fark {pt(wk / 100)} puan (eşik ±{ALERT_WEEK_PT:g})")
         if abs(ytd) > ALERT_YTD_PT:
             alerts.append(f"Yıl başından fark {pt(ytd / 100)} puan (eşik ±{ALERT_YTD_PT:g})")
+        rebase = lambda s: s.loc[dy] / s[ytd0]       # rebase to 1.0 at the YTD base
         res["funds"][code] = {
             "name": name, "legs": legs, "table": tab, "legtable": legtab,
-            "fund_idx": fidx, "fund_idx_same": sidx, "bench_idx": bidx, "fund_dates": fp.index[nxt_pos], "bench_daily": br, "levels": lv,
+            "fund_idx": rebase(fidx), "fund_idx_same": rebase(sidx), "bench_idx": rebase(bidx),
+            "fund_dates": pd.Index(fp.index[nxt_pos])[d >= ytd0], "bench_daily": br.loc[dy], "levels": lv.loc[dy],
             "alerts": alerts, "has_proxy": any(SERIES[l.key][4] for l in legs),
         }
+    # funds ordered by YTD fund return, best first; funds that failed go last
+    res["funds"] = dict(sorted(res["funds"].items(),
+                               key=lambda kv: -kv[1]["table"].loc["Yıl başı", "Fon"] if "table" in kv[1] else float("inf")))
     return res

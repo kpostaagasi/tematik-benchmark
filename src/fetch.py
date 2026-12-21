@@ -7,7 +7,8 @@ from .config import FUNDS, SERIES
 
 def fetch_all(today=None, log=print):
     today = today or dt.date.today()
-    start = dt.date(today.year - 1, 12, 1)  # covers last year's close for YTD in early January too
+    # last year's close (YTD) and the 3-month base, with a margin for holidays
+    start = min(dt.date(today.year - 1, 12, 1), today - dt.timedelta(days=105))
     raw = {"start": start, "end": today, "series": {}, "errors": {}}
     for key, (src, code, _ccy, _desc, _proxy) in SERIES.items():
         try:
