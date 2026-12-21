@@ -140,23 +140,35 @@ def _chart(f, code):
     return fig
 
 
-def ytd_gap_chart(res, figsize=(7.2, 2.6)):
-    fig, ax = plt.subplots(figsize=figsize)
-    pal = [HEX["red"], HEX["black"], HEX["blue"], HEX["gray"], HEX["lightblue"]]
-    idx = None
-    for k, (code, f) in enumerate(res["funds"].items()):
-        if "error" in f:
-            continue
-        g = (f["fund_idx"] - f["bench_idx"]) * 100
-        idx = g.index
-        ax.plot(g.index, g.values, lw=1.2, color=pal[k % len(pal)], label=code)
-    ax.axhline(0, color="#666666", lw=0.5)
-    ax.set_ylabel("Yıl başından fark (puan)")
-    ax.grid(alpha=0.25, lw=0.4)
-    ax.legend(ncol=5, frameon=False, loc="upper left")
-    ax.spines[["top", "right"]].set_visible(False)
-    _months(ax, idx)
-    fig.autofmt_xdate()
+def fund_grid_chart(res, figsize=(7.2, 4.6)):
+    """Small multiples: each fund vs its benchmark since year start (=100)."""
+    items = [(c, f) for c, f in res["funds"].items() if "error" not in f]
+    n = len(items)
+    cols = 3 if n > 4 else 2
+    rows = -(-n // cols)
+    fig, axes = plt.subplots(rows, cols, figsize=figsize, sharex=True, squeeze=False)
+    for ax, (code, f) in zip(axes.flat, items):
+        fi, bi = f["fund_idx"] * 100, f["bench_idx"] * 100
+        ax.plot(bi.index, bi.values, color=HEX["black"], lw=1.0, ls=(0, (4, 1.5)), label="Ölçüt")
+        ax.plot(fi.index, fi.values, color=HEX["red"], lw=1.3, label="Fon")
+        ax.axhline(100, color="#BBBBBB", lw=0.5)
+        y = f["table"].loc["Yıl başı"]
+        ax.set_title(f"{code}   fon {pct(y.Fon, 1)} · ölçüt {pct(y['Ölçüt'], 1)}", fontsize=7.5, loc="left",
+                     fontweight="bold", color=HEX["black"])
+        ax.grid(alpha=0.25, lw=0.4)
+        ax.spines[["top", "right"]].set_visible(False)
+        ax.xaxis.set_major_locator(mdates.MonthLocator(bymonth=[1, 4, 7, 10]))
+        ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: (lambda d: f"{TR_MONTHS[d.month - 1]} {d:%y}")(mdates.num2date(v))))
+        ax.set_xlim(fi.index[0], fi.index[-1])
+        ax.tick_params(labelsize=6.5)
+    for i, ax in enumerate(axes.flat):
+        if i >= n:
+            ax.axis("off")
+        elif i + cols >= n:            # nothing below: show its own date labels
+            ax.tick_params(labelbottom=True)
+    h, l = axes.flat[0].get_legend_handles_labels()
+    fig.legend(h, l, loc="lower right", ncol=2, frameon=False, bbox_to_anchor=(0.97, 0.12) if n % cols else (0.98, 0.0))
+    fig.tight_layout(h_pad=1.2, w_pad=1.0)
     return fig
 
 
@@ -188,8 +200,8 @@ def week_chart(res, figsize=(7.2, 2.3)):
 def save_mail_charts(res, out_dir):
     """PNG charts embedded in the mail body."""
     paths = {}
-    for name, fn in [("week", week_chart), ("ytd", ytd_gap_chart)]:
-        fig = fn(res, figsize=(6.4, 2.4))
+    for name, fn, size in [("week", week_chart, (6.4, 2.4)), ("funds", fund_grid_chart, (6.4, 4.2))]:
+        fig = fn(res, figsize=size)
         paths[name] = os.path.join(out_dir, f"mail_{name}.png")
         fig.savefig(paths[name], dpi=170, bbox_inches="tight", facecolor="white")
         plt.close(fig)
@@ -246,8 +258,8 @@ def _summary_page(res, story):
         story.append(Paragraph(f"<b>{c}</b>: {a}", B))
     story.append(Paragraph("Bu hafta: fon ve ölçüt getirisi", H2))
     story.append(_img(week_chart(res)))
-    story.append(Paragraph("Yıl başından fark (fon − ölçüt, puan)", H2))
-    story.append(_img(ytd_gap_chart(res)))
+    story.append(Paragraph("Yıl başından: fon ve ölçüt (yıl başı = 100)", H2))
+    story.append(_img(fund_grid_chart(res, figsize=(7.2, 3.9))))
 
 
 def _fund_page(code, f, res, story):

@@ -43,7 +43,7 @@ def main():
     write_pdf(res, stem + ".pdf")
     open(f"{out}/summary.txt", "w").write(summary(res))
     save_mail_charts(res, out)
-    open(f"{out}/summary.html", "w").write(summary_html(res, {"week": "chart_week", "ytd": "chart_ytd"}))
+    open(f"{out}/summary.html", "w").write(summary_html(res, {"week": "chart_week", "funds": "chart_funds"}))
     print("== yazıldı:", stem + ".pdf/.xlsx", "ve summary.txt")  # contents are not printed (public CI logs)
 
 

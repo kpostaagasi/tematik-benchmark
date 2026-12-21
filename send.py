@@ -34,7 +34,7 @@ html = os.path.join(OUT, "summary.html")
 if os.path.exists(html):
     m.add_alternative(open(html, encoding="utf-8").read(), subtype="html")
     body = m.get_payload()[-1]
-    for cid, png in [("chart_week", "mail_week.png"), ("chart_ytd", "mail_ytd.png")]:
+    for cid, png in [("chart_week", "mail_week.png"), ("chart_funds", "mail_funds.png")]:
         body.add_related(open(os.path.join(OUT, png), "rb").read(), maintype="image", subtype="png",
                          cid=f"<{cid}>", filename=png, disposition="inline")
 for f, (mt, st) in [(pdf, ("application", "pdf")),
