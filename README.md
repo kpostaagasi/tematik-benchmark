@@ -66,4 +66,4 @@ cron-job.org pazartesi 09:15 (TR) `build.yml` dosyasını `workflow_dispatch` il
 - `tests/`: sentetik veriyle yöntem testleri
 
 ## Lisans
-MIT (`LICENSE`). Lisans kodu kapsar; şirket logosu ve markası kapsam dışıdır. Üretilen raporlar yatırım tavsiyesi değildir.
+MIT (`LICENSE`). Lisans kodu kapsar; `assets/bv_logo.png` (BV Portföy logosu) ve marka kapsam dışıdır. Yazı tipi Plus Jakarta Sans, SIL OFL (`assets/fonts/OFL.txt`). Üretilen raporlar yatırım tavsiyesi değildir.

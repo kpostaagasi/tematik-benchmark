@@ -7,6 +7,8 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import matplotlib.dates as mdates
+from matplotlib import font_manager
 from matplotlib.ticker import FuncFormatter
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
@@ -20,26 +22,36 @@ from reportlab.platypus import Image, PageBreak, Paragraph, SimpleDocTemplate, S
 from .config import FUNDS, SERIES
 from .report_text import PERIOD_LABEL, PERIODS, TITLE, notes, pct, pt
 
-_F = os.path.join(os.path.dirname(matplotlib.__file__), "mpl-data", "fonts", "ttf")  # DejaVu: Turkish glyphs
-pdfmetrics.registerFont(TTFont("DV", os.path.join(_F, "DejaVuSans.ttf")))
-pdfmetrics.registerFont(TTFont("DVB", os.path.join(_F, "DejaVuSans-Bold.ttf")))
-registerFontFamily("DV", normal="DV", bold="DVB")
-plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 7})
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ASSETS = os.path.join(ROOT, "assets")
+LOGO = os.path.join(ASSETS, "bv_logo.png")      # rendered from bvportfoy.com/storage/site-images/logo.svg
+_FONT = os.path.join(ASSETS, "fonts")           # Plus Jakarta Sans (bvportfoy.com font, SIL OFL)
+pdfmetrics.registerFont(TTFont("PJ", os.path.join(_FONT, "PlusJakartaSans-Regular.ttf")))
+pdfmetrics.registerFont(TTFont("PJB", os.path.join(_FONT, "PlusJakartaSans-Bold.ttf")))
+registerFontFamily("PJ", normal="PJ", bold="PJB")
+for _f in ("PlusJakartaSans-Regular.ttf", "PlusJakartaSans-Bold.ttf"):
+    font_manager.fontManager.addfont(os.path.join(_FONT, _f))
+plt.rcParams.update({"font.family": "Plus Jakarta Sans", "font.size": 7, "axes.edgecolor": "#8E8E8E",
+                     "axes.labelcolor": "#1D1D1D", "xtick.color": "#7C7C7C", "ytick.color": "#7C7C7C"})
 
-NAVY = colors.HexColor("#12314F")
-GOLD = colors.HexColor("#B8862B")
-RED = colors.HexColor("#C62828")
-GREEN = colors.HexColor("#2E7D32")
-LIGHT = colors.HexColor("#F2F4F7")
-ALERT_BG = colors.HexColor("#FDECEA")
+# BV Portföy palette (bvportfoy.com main.css)
+BV_RED = colors.HexColor("#E23030")
+BV_RED_DARK = colors.HexColor("#CC1717")
+BV_BLACK = colors.HexColor("#1D1D1D")
+GRAY_700 = colors.HexColor("#7C7C7C")
+GRAY_300 = colors.HexColor("#E6E6E6")
+LIGHT = colors.HexColor("#F6F6F6")
+ALERT_BG = colors.HexColor("#FDECEC")
+HEX = {"red": "#E23030", "black": "#1D1D1D", "green": "#36B37E", "blue": "#0699C7", "gray": "#8E8E8E",
+       "lightblue": "#3DCAF7"}
 
-H1 = ParagraphStyle("h1", fontName="DVB", fontSize=13, textColor=NAVY, spaceAfter=3, leading=16)
-H2 = ParagraphStyle("h2", fontName="DVB", fontSize=9.5, textColor=NAVY, spaceBefore=6, spaceAfter=3)
-B = ParagraphStyle("b", fontName="DV", fontSize=7.6, leading=10)
-S = ParagraphStyle("s", fontName="DV", fontSize=6.5, leading=8.4, textColor=colors.HexColor("#444444"))
-TC = ParagraphStyle("tc", fontName="DV", fontSize=7, leading=8.6)
+H1 = ParagraphStyle("h1", fontName="PJB", fontSize=14, textColor=BV_BLACK, spaceAfter=3, leading=17)
+H2 = ParagraphStyle("h2", fontName="PJB", fontSize=9.5, textColor=BV_RED_DARK, spaceBefore=7, spaceAfter=3)
+B = ParagraphStyle("b", fontName="PJ", fontSize=7.8, leading=10.4, textColor=BV_BLACK)
+S = ParagraphStyle("s", fontName="PJ", fontSize=6.6, leading=8.6, textColor=GRAY_700)
+TC = ParagraphStyle("tc", fontName="PJ", fontSize=7.2, leading=8.8, textColor=BV_BLACK)
 TCR = ParagraphStyle("tcr", parent=TC, alignment=2)
-TH = ParagraphStyle("th", fontName="DVB", fontSize=7, leading=8.6, textColor=colors.white)
+TH = ParagraphStyle("th", fontName="PJB", fontSize=7.2, leading=8.8, textColor=colors.white)
 THR = ParagraphStyle("thr", parent=TH, alignment=2)
 W = 182 * mm
 
@@ -48,20 +60,24 @@ def _band(end):
     def draw(c, d):
         w, h = A4
         c.saveState()
-        c.setFillColor(NAVY)
-        c.rect(0, h - 16 * mm, w, 16 * mm, fill=1, stroke=0)
-        c.setFillColor(colors.white)
-        c.setFont("DVB", 11)
-        c.drawString(14 * mm, h - 10 * mm, TITLE)
-        c.setFont("DV", 7.5)
-        c.drawRightString(w - 14 * mm, h - 10 * mm, f"Veri tarihi: {end:%d.%m.%Y}  |  BV Portföy iç kullanım")
-        c.setStrokeColor(GOLD)
-        c.setLineWidth(1.6)
-        c.line(0, h - 16.8 * mm, w, h - 16.8 * mm)
-        c.setFont("DV", 6.5)
-        c.setFillColor(colors.grey)
-        c.drawString(14 * mm, 8 * mm, "Yatırım tavsiyesi değildir. Kaynaklar: TEFAS, Borsa İstanbul, TCMB, endeks yöneticileri.")
-        c.drawRightString(w - 14 * mm, 8 * mm, f"Sayfa {d.page}")
+        lh = 7.2 * mm                                   # logo height; png is 1680x270
+        c.drawImage(LOGO, 14 * mm, h - 14.5 * mm, width=lh * 1680 / 270, height=lh, mask="auto")
+        c.setFillColor(BV_BLACK)
+        c.setFont("PJB", 10.5)
+        c.drawRightString(w - 14 * mm, h - 9.6 * mm, TITLE)
+        c.setFont("PJ", 7.2)
+        c.setFillColor(GRAY_700)
+        c.drawRightString(w - 14 * mm, h - 13.6 * mm, f"Veri tarihi: {end:%d.%m.%Y}  ·  İç kullanım içindir")
+        c.setStrokeColor(BV_RED)
+        c.setLineWidth(1.4)
+        c.line(14 * mm, h - 17.5 * mm, w - 14 * mm, h - 17.5 * mm)
+        c.setStrokeColor(GRAY_300)
+        c.setLineWidth(0.5)
+        c.line(14 * mm, 11.5 * mm, w - 14 * mm, 11.5 * mm)
+        c.setFont("PJ", 6.5)
+        c.setFillColor(GRAY_700)
+        c.drawString(14 * mm, 8 * mm, "BV Portföy Yönetimi A.Ş.  ·  Yatırım tavsiyesi değildir. Kaynaklar: TEFAS, Borsa İstanbul, TCMB, endeks yöneticileri.")
+        c.drawRightString(w - 14 * mm, 8 * mm, f"{d.page}")
         c.restoreState()
     return draw
 
@@ -72,13 +88,21 @@ def _table(data, widths, styles=()):
         rows.append([Paragraph(str(x), (TH if j == 0 else THR) if i == 0 else (TC if j == 0 else TCR))
                      for j, x in enumerate(row)])
     t = Table(rows, colWidths=widths, repeatRows=1)
-    st = [("BACKGROUND", (0, 0), (-1, 0), NAVY), ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+    st = [("BACKGROUND", (0, 0), (-1, 0), BV_BLACK), ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
           ("TOPPADDING", (0, 0), (-1, -1), 2), ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
           ("LEFTPADDING", (0, 0), (-1, -1), 3), ("RIGHTPADDING", (0, 0), (-1, -1), 3),
-          ("LINEBELOW", (0, 0), (-1, 0), 0.8, GOLD)]
+          ("LINEBELOW", (0, 0), (-1, 0), 1.2, BV_RED), ("LINEBELOW", (0, -1), (-1, -1), 0.5, GRAY_300)]
     st += [("BACKGROUND", (0, i), (-1, i), LIGHT) for i in range(2, len(rows), 2)]
     t.setStyle(TableStyle(st + list(styles)))
     return t
+
+
+TR_MONTHS = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"]
+
+
+def _months(ax):
+    ax.xaxis.set_major_locator(mdates.MonthLocator())
+    ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: (lambda d: f"{TR_MONTHS[d.month - 1]} {d:%y}")(mdates.num2date(v))))
 
 
 def _img(fig, w=W):
@@ -93,21 +117,22 @@ def _img(fig, w=W):
 def _chart(f, code):
     fi, bi = f["fund_idx"] * 100, f["bench_idx"] * 100
     fig, (ax, ax2) = plt.subplots(2, 1, figsize=(7.2, 3.6), sharex=True, gridspec_kw={"height_ratios": [3, 1.3]})
-    ax.plot(bi.index, bi.values, color="#B8862B", lw=1.3, label="Ölçüt")
-    ax.plot(fi.index, fi.values, color="#12314F", lw=1.3, label=f"{code} (zaman uyumlu)")
+    ax.plot(bi.index, bi.values, color=HEX["black"], lw=1.2, ls=(0, (4, 1.5)), label="Ölçüt")
+    ax.plot(fi.index, fi.values, color=HEX["red"], lw=1.5, label=f"{code} (zaman uyumlu)")
     ax.axhline(100, color="#999999", lw=0.5)
     ax.set_ylabel("Yıl başı = 100")
     ax.legend(loc="upper left", frameon=False)
     ax.grid(alpha=0.25, lw=0.4)
     gap = fi - bi                      # cumulative return difference, points
-    ax2.fill_between(gap.index, gap.values, 0, where=gap.values >= 0, color="#2E7D32", alpha=0.35, lw=0)
-    ax2.fill_between(gap.index, gap.values, 0, where=gap.values < 0, color="#C62828", alpha=0.35, lw=0)
+    ax2.fill_between(gap.index, gap.values, 0, where=gap.values >= 0, color=HEX["green"], alpha=0.45, lw=0)
+    ax2.fill_between(gap.index, gap.values, 0, where=gap.values < 0, color=HEX["red"], alpha=0.40, lw=0)
     ax2.axhline(0, color="#666666", lw=0.5)
     ax2.set_ylabel("Fark (puan)")
     ax2.grid(alpha=0.25, lw=0.4)
     ax2.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:+.0f}"))
     for a in (ax, ax2):
         a.spines[["top", "right"]].set_visible(False)
+    _months(ax2)
     fig.autofmt_xdate()
     return fig
 
@@ -130,7 +155,7 @@ def _summary_page(res, story):
         for j, p in enumerate(PERIODS, start=1):
             r = t.loc[p]
             limit = ALERT_WEEK_PT if p == "Hafta" else (ALERT_YTD_PT if p == "Yıl başı" else 1e9)
-            col = "#C62828" if abs(r.Fark * 100) > limit else "#000000"
+            col = "#CC1717" if abs(r.Fark * 100) > limit else "#1D1D1D"
             row.append(f"{pct(r.Fon)} / {pct(r['Ölçüt'])} / <font color='{col}'><b>{pt(r.Fark)}</b></font>")
             if abs(r.Fark * 100) > limit:
                 st.append(("BACKGROUND", (j, i), (j, i), ALERT_BG))
@@ -148,7 +173,7 @@ def _summary_page(res, story):
 
     story.append(Paragraph("Yıl başından fark (fon − ölçüt, puan)", H2))
     fig, ax = plt.subplots(figsize=(7.2, 2.6))
-    pal = ["#12314F", "#B8862B", "#2E7D32", "#7B1FA2", "#C62828"]
+    pal = [HEX["red"], HEX["black"], HEX["blue"], HEX["gray"], HEX["lightblue"]]
     for k, (code, f) in enumerate(res["funds"].items()):
         if "error" in f:
             continue
@@ -159,6 +184,7 @@ def _summary_page(res, story):
     ax.grid(alpha=0.25, lw=0.4)
     ax.legend(ncol=5, frameon=False, loc="upper left")
     ax.spines[["top", "right"]].set_visible(False)
+    _months(ax)
     fig.autofmt_xdate()
     story.append(_img(fig))
 
@@ -168,7 +194,7 @@ def _fund_page(code, f, res, story):
     story.append(Paragraph(f"{code} · {f['name']}", H1))
     story.append(Paragraph("Ölçüt: " + " + ".join(f"%{l.weight*100:g} {escape(SERIES[l.key][3])}" for l in f["legs"]), S))
     if f["alerts"]:
-        story.append(Paragraph("<font color='#C62828'><b>Uyarı:</b> " + "; ".join(f["alerts"]) + "</font>", B))
+        story.append(Paragraph("<font color='#CC1717'><b>Uyarı:</b> " + "; ".join(f["alerts"]) + "</font>", B))
     story.append(Spacer(1, 4))
     t = f["table"]
     data = [["Dönem", "Başlangıç", "Fon", "Ölçüt", "Fark (puan)", "Fon aynı gün", "Fark aynı gün"]]
@@ -198,7 +224,7 @@ def _fund_page(code, f, res, story):
 
 def write_pdf(res, path):
     doc = SimpleDocTemplate(path, pagesize=A4, leftMargin=14 * mm, rightMargin=14 * mm,
-                            topMargin=22 * mm, bottomMargin=14 * mm, title=TITLE, author="BV Portföy")
+                            topMargin=23 * mm, bottomMargin=14 * mm, title=TITLE, author="BV Portföy Yönetimi A.Ş.")
     story = []
     _summary_page(res, story)
     for code, f in res["funds"].items():
